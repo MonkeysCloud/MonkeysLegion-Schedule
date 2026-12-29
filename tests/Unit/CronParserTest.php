@@ -108,6 +108,33 @@ class CronParserTest extends TestCase
         $this->assertFalse($tokyoParser->isDue('30 14 * * *', $nowUtc));
     }
 
+    public function testNextSubMinuteRunWithinCurrentMinute(): void
+    {
+        $now = new DateTimeImmutable('2026-03-01 10:00:14 UTC');
+        $next = $this->parser->nextRun('*/15 0 * * * *', $now);
+        $this->assertSame('2026-03-01 10:00:15', $next->format('Y-m-d H:i:s'));
+    }
+
+    public function testNextSubMinuteRunUsesNextMatchingCronMinute(): void
+    {
+        $now = new DateTimeImmutable('2026-03-01 10:00:30 UTC');
+        $next = $this->parser->nextRun('30 0 * * * *', $now);
+        $this->assertSame('2026-03-01 11:00:30', $next->format('Y-m-d H:i:s'));
+    }
+
+    public function testNextSubMinuteRunRollsOverToTheNextMinute(): void
+    {
+        $now = new DateTimeImmutable('2026-03-01 10:00:59 UTC');
+        $next = $this->parser->nextRun('* * * * * *', $now);
+        $this->assertSame('2026-03-01 10:01:00', $next->format('Y-m-d H:i:s'));
+    }
+
+    public function testZeroSecondStepIsRejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->parser->isDue('*/0 * * * * *');
+    }
+
     public function testNextRunDateCalculatedCorrectly(): void
     {
         $expression = '0 0 * * *';

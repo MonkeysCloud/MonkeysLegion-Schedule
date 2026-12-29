@@ -8,6 +8,7 @@ use Closure;
 use DateTimeImmutable;
 use MonkeysLegion\Schedule\Support\CronParser;
 use MonkeysLegion\Schedule\Traits\ManagesFrequencies;
+use Psr\Log\LoggerInterface;
 use RuntimeException;
 
 class Task
@@ -50,7 +51,7 @@ class Task
         public int $ttl = self::DEFAULT_TTL,
         public bool $onOneServer = false,
         ?string $name = null,
-        public ?\MonkeysLegion\Logger\Contracts\MonkeysLoggerInterface $logger = null,
+        public ?LoggerInterface $logger = null,
         public ?string $startingEvent = null,
         public ?string $finishedEvent = null,
         public ?string $failedEvent = null

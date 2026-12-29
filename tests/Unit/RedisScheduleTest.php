@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace MonkeysLegion\Schedule\Tests\Unit;
 
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use MonkeysLegion\Schedule\Driver\RedisSchedule;
 use MonkeysLegion\Schedule\Task;
 use Redis;
 
+#[RequiresPhpExtension('redis')]
 class RedisScheduleTest extends TestCase
 {
-    private $redis;
+    private Redis&MockObject $redis;
     private RedisSchedule $driver;
 
     protected function setUp(): void
