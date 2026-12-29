@@ -10,6 +10,7 @@ use MonkeysLegion\Schedule\Contracts\ScheduleDriver;
 use MonkeysLegion\Schedule\Discovery\AttributeScanner;
 use MonkeysLegion\Schedule\Contracts\LockProvider;
 use MonkeysLegion\Schedule\Support\CacheLockProvider;
+use Psr\Log\LoggerInterface;
 
 class ScheduleManager
 {
@@ -23,7 +24,7 @@ class ScheduleManager
         private readonly ?CacheInterface $cache,
         private readonly ?AttributeScanner $scanner,
         private readonly ScheduleDriver $driver,
-        private ?\MonkeysLegion\Logger\Contracts\MonkeysLoggerInterface $logger = null,
+        private ?LoggerInterface $logger = null,
         private readonly bool $debugMode = false,
         private ?LockProvider $lockProvider = null
     ) {
@@ -46,7 +47,6 @@ class ScheduleManager
         $this->tasks = match ($this->debugMode) {
             true => $this->scanner?->scan() ?? [],
             false => $this->cache?->get(Task::CACHE_KEY_TASKS) ?? [],
-            default => []
         };
 
         if ($this->logger) {

@@ -7,6 +7,7 @@ namespace MonkeysLegion\Schedule\Support;
 use Cron\CronExpression;
 use DateTimeImmutable;
 use DateTimeZone;
+use InvalidArgumentException;
 
 class CronParser
 {
@@ -16,43 +17,57 @@ class CronParser
 
     public function isDue(string $expression, ?DateTimeImmutable $now = null): bool
     {
-        $date = $now ?? new DateTimeImmutable('now', new DateTimeZone($this->timezone));
-        $date = $date->setTimezone(new DateTimeZone($this->timezone));
-        $parts = explode(' ', trim($expression));
+        $date = ($now ?? new DateTimeImmutable())->setTimezone(new DateTimeZone($this->timezone));
+        [$cron, $seconds] = $this->parse($expression);
 
-        // Sub-minute support (6 segments: sec min hour day month dow)
-        if (count($parts) === 6) {
-            $secondPart = array_shift($parts);
-            $expression = implode(' ', $parts);
-
-            // Enhanced second check
-            $currentSecond = (int) $date->format('s');
-            if ($secondPart === '*') {
-                // all seconds
-            } elseif (str_starts_with($secondPart, '*/')) {
-                $step = (int) substr($secondPart, 2);
-                if ($currentSecond % $step !== 0) {
-                    return false;
-                }
-            } elseif ((int)$secondPart !== $currentSecond) {
-                return false;
-            }
-        }
-
-        // Standard Cronoperates on 1-minute precision
-        $currentTime = $date->format('Y-m-d H:i:00');
-
-        return (new CronExpression($expression))->isDue($currentTime);
+        return ($seconds === null || in_array((int) $date->format('s'), $seconds, true))
+            && $cron->isDue($date, $this->timezone);
     }
 
     /**
      * Get the next run date for a given expression (Great for schedule:list).
      */
-    public function nextRun(string $expression): DateTimeImmutable
+    public function nextRun(string $expression, ?DateTimeImmutable $now = null): DateTimeImmutable
     {
-        $cron = new CronExpression($expression);
-        $next = $cron->getNextRunDate('now', 0, false, $this->timezone);
+        $date = ($now ?? new DateTimeImmutable())->setTimezone(new DateTimeZone($this->timezone));
+        [$cron, $seconds] = $this->parse($expression);
 
-        return DateTimeImmutable::createFromMutable($next);
+        // The upstream parser only resolves whole minutes. For a six-field
+        // schedule, first look for a remaining matching second in this minute.
+        if ($seconds !== null && $cron->isDue($date, $this->timezone)) {
+            $currentSecond = (int) $date->format('s');
+            foreach ($seconds as $second) {
+                if ($second > $currentSecond) {
+                    return $date->setTimestamp($date->getTimestamp() + $second - $currentSecond);
+                }
+            }
+        }
+
+        $next = $cron->getNextRunDate($date, 0, false, $this->timezone);
+        return DateTimeImmutable::createFromMutable($next)->setTimestamp($next->getTimestamp() + ($seconds[0] ?? 0));
+    }
+
+    /** @return array{CronExpression, non-empty-list<int>|null} */
+    private function parse(string $expression): array
+    {
+        $expression = trim($expression);
+        $parts = explode(' ', $expression);
+        if (count($parts) !== 6) {
+            return [new CronExpression($expression), null];
+        }
+
+        $secondPart = array_shift($parts);
+        $cron = new CronExpression(implode(' ', $parts));
+        if ($secondPart === '*') {
+            return [$cron, range(0, 59)];
+        }
+        if (preg_match('/^\*\/([1-9][0-9]*)$/D', $secondPart, $matches) === 1) {
+            return [$cron, range(0, 59, min(60, (int) $matches[1]))];
+        }
+        if (preg_match('/^[0-9]{1,2}$/D', $secondPart) === 1 && (int) $secondPart <= 59) {
+            return [$cron, [(int) $secondPart]];
+        }
+
+        throw new InvalidArgumentException("Invalid cron seconds field: {$secondPart}");
     }
 }

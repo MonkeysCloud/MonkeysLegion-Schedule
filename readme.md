@@ -29,6 +29,8 @@
 composer require monkeyscloud/monkeyslegion-schedule
 ```
 
+Schedule uses the published MonkeysLegion 2.x packages, including Database 2.1 or later for the Cache v2 bridge. Enable the PHP `redis` extension to use the Redis schedule driver.
+
 ---
 
 ## 📖 Core Concepts
@@ -118,7 +120,7 @@ Monitor your ecosystem with high-level dispatcher events or task-specific hooks.
 
 ## 🤝 Contributing
 
-We welcome monkeys from all forests! Please read our [Contributing Guide](CONTRIBUTING.md) before submitting PRs.
+Run the package checks with `composer install`, `composer check-platform-reqs`, `composer audit --locked`, and `vendor/bin/phpunit`. Enable `ext-redis` to run the full suite (the Redis tests mock the extension and do not need a server). CI runs all tests on PHP 8.4 and 8.5.
 
 ---
 

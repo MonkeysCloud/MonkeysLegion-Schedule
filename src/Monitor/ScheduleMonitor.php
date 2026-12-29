@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace MonkeysLegion\Schedule\Monitor;
 
+use MonkeysLegion\Schedule\Support\CronParser;
 use MonkeysLegion\Schedule\Task;
 
 /**
@@ -53,11 +54,11 @@ final class ScheduleMonitor
     public function check(Task $task, ?\DateTimeImmutable $now = null): TaskHealth
     {
         $now = $now ?? new \DateTimeImmutable();
-        $stats = $this->stats[$task->name] ?? null;
+        $stats = $this->stats[$task->id] ?? null;
 
         if ($stats === null || $stats['last_run'] === null) {
             return new TaskHealth(
-                name: $task->name,
+                name: $task->id,
                 status: TaskHealth::STATUS_NEVER_RUN,
                 lastRun: null,
                 nextDue: null,
@@ -66,7 +67,7 @@ final class ScheduleMonitor
             );
         }
 
-        $isDue = $task->isDue(new \MonkeysLegion\Schedule\CronParser(), $now);
+        $isDue = $task->isDue(new CronParser(), $now);
         $lastRun = $stats['last_run'];
         $failures = $stats['failures'];
         $avgDuration = $stats['last_duration'];
@@ -94,7 +95,7 @@ final class ScheduleMonitor
         }
 
         return new TaskHealth(
-            name: $task->name,
+            name: $task->id,
             status: $status,
             lastRun: $lastRun,
             nextDue: $nextDue,
@@ -124,10 +125,10 @@ final class ScheduleMonitor
      */
     public function unhealthy(array $tasks, ?\DateTimeImmutable $now = null): array
     {
-        return array_filter(
+        return array_values(array_filter(
             $this->checkAll($tasks, $now),
             fn(TaskHealth $h) => $h->needsAttention,
-        );
+        ));
     }
 
     /**
