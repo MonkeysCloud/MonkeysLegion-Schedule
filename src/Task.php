@@ -7,6 +7,7 @@ namespace MonkeysLegion\Schedule;
 use Closure;
 use DateTimeImmutable;
 use MonkeysLegion\Schedule\Support\CronParser;
+use MonkeysLegion\Schedule\Support\JobFactory;
 use MonkeysLegion\Schedule\Traits\ManagesFrequencies;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
@@ -57,6 +58,39 @@ class Task
         public ?string $failedEvent = null
     ) {
         $this->id = $name ?? $this->generateId($action);
+    }
+
+    /**
+     * The task as plain values, so that any cache can store it. Callbacks and the logger are left out.
+     *
+     * @return array<string, mixed>
+     */
+    public function toArray(): array
+    {
+        if ($this->action instanceof Closure) {
+            throw new RuntimeException("Task {$this->id} is a closure and cannot be cached.");
+        }
+
+        return [
+            'action' => $this->action,
+            'expression' => $this->expression,
+            'tags' => $this->tags,
+            'withoutOverlapping' => $this->withoutOverlapping,
+            'ttl' => $this->ttl,
+            'onOneServer' => $this->onOneServer,
+            'name' => $this->id,
+            'startingEvent' => $this->startingEvent,
+            'finishedEvent' => $this->finishedEvent,
+            'failedEvent' => $this->failedEvent,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $data The result of toArray()
+     */
+    public static function fromArray(array $data): self
+    {
+        return new self(...$data);
     }
 
     /**
@@ -329,7 +363,7 @@ class Task
             throw new RuntimeException("Class {$class} not found.");
         }
 
-        $instance = new $class();
+        $instance = JobFactory::make($class);
 
         if (! method_exists($instance, $method)) {
             throw new RuntimeException("Method {$method} not found on {$class}.");

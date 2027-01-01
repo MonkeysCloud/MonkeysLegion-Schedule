@@ -66,6 +66,8 @@ $schedule->call(function() {
 })->everyFiveMinutes();
 ```
 
+A class can ask for services in its constructor. The scheduler gets them from the container.
+
 ### 2. Execution Modes
 
 | Mode | Command | Frequency | Best For |
@@ -81,7 +83,7 @@ $schedule->call(function() {
 | :--- | :--- |
 | `schedule:run` | **The Heartbeat.** Execute all tasks that are currently due. |
 | `schedule:work` | **The Daemon.** Persistent loop with 1s pulse and Redis polling. |
-| `schedule:optimize` | **The Cache.** Warm up task discovery for production performance. |
+| `schedule:optimize` | **The Cache.** Store the list of tasks. Optional: without it, tasks are read from the code. If you use it, run it on every deploy. |
 | `schedule:list` | **The Dashboard.** View all registered tasks, their expressions, and next run times. |
 | `schedule:test {id}` | **The Sandbox.** Manually trigger a specific task for debugging. |
 | `schedule:clear-locks` | **The Eraser.** Clear all task locks or a specific task lock. |

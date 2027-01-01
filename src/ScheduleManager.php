@@ -10,6 +10,7 @@ use MonkeysLegion\Schedule\Contracts\ScheduleDriver;
 use MonkeysLegion\Schedule\Discovery\AttributeScanner;
 use MonkeysLegion\Schedule\Contracts\LockProvider;
 use MonkeysLegion\Schedule\Support\CacheLockProvider;
+use MonkeysLegion\Schedule\Support\JobFactory;
 use Psr\Log\LoggerInterface;
 
 class ScheduleManager
@@ -44,16 +45,64 @@ class ScheduleManager
 
     private function boot(): void
     {
-        $this->tasks = match ($this->debugMode) {
-            true => $this->scanner?->scan() ?? [],
-            false => $this->cache?->get(Task::CACHE_KEY_TASKS) ?? [],
-        };
+        $this->tasks = ($this->debugMode ? null : $this->cachedTasks()) ?? $this->scanner?->scan() ?? [];
 
         if ($this->logger) {
             foreach ($this->tasks as $task) {
                 $task->logger ??= $this->logger;
             }
         }
+    }
+
+    /**
+     * Find all tasks marked with #[Scheduled] and keep them in the cache.
+     * Run this on every deploy: the cached list is used until it is replaced.
+     *
+     * @return int The number of tasks found
+     */
+    public function optimize(): int
+    {
+        if (!$this->cache) {
+            throw new \RuntimeException('A cache is required to store the scheduled tasks.');
+        }
+
+        $tasks = ($this->scanner ?? new AttributeScanner())->scan();
+        $stored = $this->cache->set(
+            Task::CACHE_KEY_TASKS,
+            array_map(static fn(Task $task): array => $task->toArray(), $tasks),
+            86400 * 365
+        );
+
+        if (!$stored) {
+            throw new \RuntimeException('The scheduled tasks could not be written to the cache.');
+        }
+
+        return count($tasks);
+    }
+
+    /**
+     * The tasks stored by optimize(), or null when there is no usable list.
+     *
+     * @return array<Task>|null
+     */
+    private function cachedTasks(): ?array
+    {
+        $cached = $this->cache?->get(Task::CACHE_KEY_TASKS);
+
+        if (!is_array($cached)) {
+            return null;
+        }
+
+        $tasks = [];
+        foreach ($cached as $task) {
+            // Lists written before 1.2.2 hold objects, which some caches do not restore.
+            if (!is_array($task)) {
+                return null;
+            }
+            $tasks[] = Task::fromArray($task);
+        }
+
+        return $tasks;
     }
 
     /**
@@ -94,7 +143,7 @@ class ScheduleManager
     public function job(string $job, string $method = '__invoke'): Task
     {
         return $this->call(function () use ($job, $method) {
-            return (new $job())->$method();
+            return JobFactory::make($job)->$method();
         }, $job);
     }
 

@@ -6,9 +6,7 @@ namespace MonkeysLegion\Schedule\Cli\Command;
 
 use MonkeysLegion\Cli\Console\Attributes\Command as CommandAttr;
 use MonkeysLegion\Cli\Console\Command;
-use MonkeysLegion\Schedule\Discovery\AttributeScanner;
-use MonkeysLegion\Database\Cache\Contracts\CacheInterface;
-use MonkeysLegion\Schedule\Task;
+use MonkeysLegion\Schedule\ScheduleManager;
 
 #[CommandAttr(
     'schedule:optimize',
@@ -16,13 +14,10 @@ use MonkeysLegion\Schedule\Task;
 )]
 final class OptimizeCommand extends Command
 {
-    private readonly AttributeScanner $scanner;
-
     public function __construct(
-        private readonly CacheInterface $cache
+        private readonly ScheduleManager $manager
     ) {
         parent::__construct();
-        $this->scanner = new AttributeScanner();
     }
 
     protected function handle(): int
@@ -30,19 +25,9 @@ final class OptimizeCommand extends Command
         $this->workerLine('OPTIMIZER STARTED', 'green');
 
         try {
-            $tasks = $this->scanner->scan();
-            $count = count($tasks);
+            $count = $this->manager->optimize();
 
-            if ($count === 0) {
-                $this->workerLine('No tasks found to cache.', 'yellow');
-                return self::SUCCESS;
-            }
-
-            $this->workerLine("Persisting {$count} tasks to cache...", 'cyan');
-
-            $this->cache->set(Task::CACHE_KEY_TASKS, $tasks, 86400 * 365); // 1 year TTL
-
-            $this->workerLine('Optimization complete! All tasks have been cached.', 'green');
+            $this->workerLine("Optimization complete! Tasks cached: {$count}.", 'green');
 
             return self::SUCCESS;
         } catch (\Throwable $e) {
