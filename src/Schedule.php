@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MonkeysLegion\Schedule;
 
 use Closure;
+use MonkeysLegion\Schedule\Support\JobFactory;
 
 class Schedule
 {
@@ -36,7 +37,7 @@ class Schedule
     public function job(string $job, string $method = '__invoke'): Task
     {
         return $this->manager->call(function () use ($job, $method) {
-            return (new $job())->$method();
+            return JobFactory::make($job)->$method();
         }, $job);
     }
 
