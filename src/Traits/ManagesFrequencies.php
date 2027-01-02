@@ -176,9 +176,8 @@ trait ManagesFrequencies
 
     public function lastDayOfMonth(string $time = '00:00'): self
     {
-        // Note: Standard Cron doesn't support 'L', usually handled in the Runner via date('t')
         $this->dailyAt($time);
-        return $this->spliceIntoPosition(3, '28-31');
+        return $this->spliceIntoPosition(3, 'L');
     }
 
     /**
